@@ -306,6 +306,47 @@ public class TestMapper extends LoggingBaseTest {
         Assert.assertTrue(mappingData.redirectPath.isNull());
     }
 
+    /*
+     * An absolute host name (with a trailing period) must map to the same
+     * virtual host as the equivalent relative host name. This keeps the
+     * virtual host selection consistent with the strict SNI check which
+     * ignores any trailing period.
+     */
+    @Test
+    public void testMapHostTrailingPeriod() throws Exception {
+        MappingData mappingData = doTestMapHost("iowejoiejfoiew.");
+        Assert.assertEquals("blah7", mappingData.host.getName());
+        Assert.assertEquals("context2", mappingData.context.getName());
+
+        // Wildcard host
+        mappingData = doTestMapHost("foo.net.");
+        Assert.assertEquals("blah16", mappingData.host.getName());
+
+        // Unknown host uses the default host
+        mappingData = doTestMapHost("unknown.");
+        Assert.assertEquals("blah3", mappingData.host.getName());
+
+        // Empty host uses the default host
+        mappingData = doTestMapHost("");
+        Assert.assertEquals("blah3", mappingData.host.getName());
+    }
+
+    private MappingData doTestMapHost(String hostName) throws Exception {
+        MappingData mappingData = new MappingData();
+        MessageBytes host = MessageBytes.newInstance();
+        host.setString(hostName);
+        MessageBytes uri = MessageBytes.newInstance();
+        uri.setString("/foo/bar/blah/bobou/foo");
+        uri.toChars();
+        uri.getCharChunk().setLimit(-1);
+
+        mapper.map(host, uri, null, mappingData);
+
+        // Host name must be restored after mapping
+        Assert.assertEquals(hostName, host.getCharChunk().toString());
+        return mappingData;
+    }
+
     @Test
     public void testAddRemoveContextVersion() throws Exception {
         final String hostName = "iowejoiejfoiew";
